@@ -20,13 +20,14 @@ const storage = multer.diskStorage({
 });
 
 const fileFilter = (req, file, cb) => {
-  const allowedTypes = (process.env.ALLOWED_FILE_TYPES || 'pdf,txt,docx,doc').split(',');
+  const allowedTypes = (process.env.ALLOWED_FILE_TYPES || 'pdf,txt,docx,doc').split(',').filter(t => t);
   const ext = path.extname(file.originalname).toLowerCase().slice(1);
 
-  if (allowedTypes.includes(ext)) {
+  // Allow files with no extension or with allowed extensions
+  if (!ext || allowedTypes.includes(ext)) {
     cb(null, true);
   } else {
-    cb(new Error(`File type ${ext} not allowed`), false);
+    cb(new Error(`File type .${ext} not allowed. Allowed types: ${allowedTypes.join(', ')}`), false);
   }
 };
 

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Test RAG Query</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #1e293b;
+      color: #e2e8f0;
+      padding: 20px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    .container {
+      background: rgba(30, 41, 59, 0.4);
+      border: 1px solid rgba(148, 163, 184, 0.1);
+      border-radius: 12px;
+      padding: 24px;
+    }
+    h1 {
+      margin-top: 0;
+    }
+    .queries {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    button {
+      padding: 10px 16px;
+      background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    button:hover {
+      opacity: 0.9;
+    }
+    .result {
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: 6px;
+      white-space: pre-wrap;
+      font-family: monospace;
+      font-size: 12px;
+      max-height: 500px;
+      overflow-y: auto;
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .success {
+      color: #22c55e;
+      border-color: rgba(34, 197, 94, 0.3);
+    }
+    .error {
+      color: #ef4444;
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+    .loading {
+      color: #60a5fa;
+      border-color: rgba(96, 165, 250, 0.3);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🧪 Test RAG Query</h1>
+    <p>Test if your documents are searchable</p>
+
+    <div class="queries">
+      <button onclick="testQuery('CrashLoopBackOff')">CrashLoopBackOff</button>
+      <button onclick="testQuery('crash')">crash</button>
+      <button onclick="testQuery('logs')">logs</button>
+      <button onclick="testQuery('kubernetes')">kubernetes</button>
+      <button onclick="testQuery('health probes')">health probes</button>
+      <button onclick="testQuery('container')">container</button>
+    </div>
+
+    <input
+      type="text"
+      id="customQuery"
+      placeholder="Or type your own query..."
+      style="width: 100%; padding: 10px; background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); color: #e2e8f0; border-radius: 6px; margin-bottom: 10px;"
+    />
+    <button onclick="testQuery(document.getElementById('customQuery').value)" style="width: 100%;">
+      Test Custom Query
+    </button>
+
+    <div id="result"></div>
+  </div>
+
+  <script>
+    const API_URL = 'http://localhost:5002/api';
+    const resultDiv = document.getElementById('result');
+
+    async function testQuery(query) {
+      if (!query.trim()) {
+        showResult('Please enter a query', 'error');
+        return;
+      }
+
+      showResult('Searching...', 'loading');
+
+      try {
+        // Test basic query
+        const basicResponse = await fetch(`${API_URL}/rag/query`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query, filters: {} })
+        });
+
+        const basicData = await basicResponse.json();
+
+        if (!basicResponse.ok) {
+          throw new Error(basicData.error || `HTTP ${basicResponse.status}`);
+        }
+
+        // Test advanced query
+        const advancedResponse = await fetch(`${API_URL}/rag/query-advanced`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            query,
+            retrieval_strategy: 'hybrid',
+            top_k: 5,
+            similarity_threshold: 0.5,
+            rerank: false
+          })
+        });
+
+        const advancedData = await advancedResponse.json();
+
+        const results = `
+QUERY: "${query}"
+
+=== BASIC QUERY RESULTS ===
+${JSON.stringify(basicData, null, 2)}
+
+=== ADVANCED QUERY RESULTS ===
+${JSON.stringify(advancedData, null, 2)}
+
+=== ANALYSIS ===
+Basic Query Results: ${basicData.sources?.length || 0} sources found
+Advanced Query Results: ${advancedData.sources?.length || 0} sources found
+Status: ${basicData.status}
+Message: ${basicData.message}
+Retrieval Time: ${basicData.retrieval_time_ms || advancedData.search_time_ms}ms
+        `;
+
+        showResult(results, 'success');
+      } catch (error) {
+        showResult(
+          `❌ Query Failed!\n\nError: ${error.message}\n\nMake sure:\n1. Backend is running on port 5002\n2. Documents are uploaded and processed\n3. Query is not empty`,
+          'error'
+        );
+      }
+    }
+
+    function showResult(message, type) {
+      resultDiv.textContent = message;
+      resultDiv.className = `result ${type}`;
+    }
+  </script>
+</body>
+</html>

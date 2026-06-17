@@ -3,6 +3,7 @@ const upload = require('../middleware/multer');
 const Document = require('../models/Document');
 const Chunk = require('../models/Chunk');
 const logger = require('../utils/logger');
+const { traceDocumentUpload } = require('../utils/langsmith');
 const fs = require('fs');
 const path = require('path');
 
@@ -40,6 +41,15 @@ router.post('/upload', upload.single('file'), async (req, res, next) => {
     });
 
     logger.info('Document uploaded', { documentId: document.id, fileName: name });
+
+    await traceDocumentUpload(document.id, {
+      name,
+      fileSize: req.file.size,
+      fileType: req.file.originalname.split('.').pop(),
+      department,
+      category,
+      version,
+    });
 
     res.status(201).json({
       document_id: document.id,
@@ -126,6 +136,53 @@ router.get('/:documentId/chunks', async (req, res, next) => {
       })),
       total,
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/:documentId/process', async (req, res, next) => {
+  try {
+    const document = await Document.findById(req.params.documentId);
+
+    if (!document) {
+      return res.status(404).json({ error: 'Document not found' });
+    }
+
+    if (!document.file_path || !fs.existsSync(document.file_path)) {
+      return res.status(400).json({ error: 'Document file not found' });
+    }
+
+    try {
+      const fileContent = fs.readFileSync(document.file_path, 'utf-8');
+      const lines = fileContent.split('\n').filter(line => line.trim().length > 0);
+
+      // Create chunks from lines (each line becomes a chunk)
+      const chunks = [];
+      for (let i = 0; i < lines.length; i++) {
+        const chunk = await Chunk.create({
+          documentId: req.params.documentId,
+          position: i + 1,
+          content: lines[i],
+          metadata: { type: 'text' },
+        });
+        chunks.push(chunk);
+      }
+
+      // Update document chunk count
+      await Document.updateChunkCount(req.params.documentId, chunks.length);
+
+      logger.info('Document processed', { documentId: req.params.documentId, chunkCount: chunks.length });
+
+      res.json({
+        document_id: req.params.documentId,
+        chunk_count: chunks.length,
+        status: 'processed',
+        chunks_created: chunks.length,
+      });
+    } catch (fileError) {
+      return res.status(400).json({ error: `Failed to process file: ${fileError.message}` });
+    }
   } catch (error) {
     next(error);
   }

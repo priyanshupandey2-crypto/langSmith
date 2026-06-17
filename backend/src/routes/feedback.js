@@ -1,8 +1,29 @@
 const express = require('express');
 const Feedback = require('../models/Feedback');
 const Response = require('../models/Response');
+const { traceFeedback } = require('../utils/langsmith');
 
 const router = express.Router();
+
+router.get('/:responseId', async (req, res, next) => {
+  try {
+    const feedback = await Feedback.findByResponseId(req.params.responseId);
+
+    res.json({
+      response_id: req.params.responseId,
+      feedback_count: feedback.length,
+      feedback: feedback.map(f => ({
+        id: f.id,
+        helpful: f.helpful,
+        comment: f.comment,
+        tags: f.tags,
+        created_at: f.created_at,
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
 
 router.post('/:responseId', async (req, res, next) => {
   try {
@@ -19,6 +40,12 @@ router.post('/:responseId', async (req, res, next) => {
       comment,
       tags,
     });
+
+    await traceFeedback(
+      req.params.responseId,
+      comment,
+      helpful === true || helpful === 'true' ? 1 : 0
+    );
 
     res.status(201).json({
       id: feedback.id,

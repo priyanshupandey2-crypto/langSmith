@@ -8,6 +8,7 @@ const rateLimit = require('express-rate-limit');
 const { initializeDatabase } = require('./db/init');
 const logger = require('./utils/logger');
 const errorHandler = require('./middleware/errorHandler');
+const { initLangSmith } = require('./utils/langsmith');
 
 // Import routes
 const documentsRouter = require('./routes/documents');
@@ -63,6 +64,9 @@ app.use(errorHandler);
 
 const startServer = async () => {
   try {
+    logger.info('Initializing LangSmith...');
+    initLangSmith();
+
     logger.info('Initializing database...');
     await initializeDatabase();
     logger.info('Database initialized successfully');

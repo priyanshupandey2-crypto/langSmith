@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Test Document Upload</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #1e293b;
+      color: #e2e8f0;
+      padding: 20px;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    .container {
+      background: rgba(30, 41, 59, 0.4);
+      border: 1px solid rgba(148, 163, 184, 0.1);
+      border-radius: 12px;
+      padding: 24px;
+    }
+    h1 {
+      margin-top: 0;
+    }
+    form {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    input, textarea {
+      padding: 10px;
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      color: #e2e8f0;
+      border-radius: 6px;
+      font-family: Arial;
+    }
+    button {
+      padding: 12px 24px;
+      background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    button:hover {
+      opacity: 0.9;
+    }
+    .result {
+      margin-top: 20px;
+      padding: 12px;
+      border-radius: 6px;
+      white-space: pre-wrap;
+      font-family: monospace;
+      font-size: 12px;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .success {
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      color: #22c55e;
+    }
+    .error {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #ef4444;
+    }
+    .loading {
+      background: rgba(96, 165, 250, 0.1);
+      border: 1px solid rgba(96, 165, 250, 0.3);
+      color: #60a5fa;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🧪 Test Document Upload</h1>
+    <p>Use this to test if document upload is working</p>
+
+    <form id="testForm">
+      <input
+        type="file"
+        id="fileInput"
+        accept=".txt,.pdf,.docx,.doc"
+        required
+      />
+
+      <input
+        type="text"
+        id="department"
+        placeholder="Department (optional)"
+      />
+
+      <input
+        type="text"
+        id="category"
+        placeholder="Category (optional)"
+      />
+
+      <button type="submit">Test Upload</button>
+    </form>
+
+    <div id="result"></div>
+  </div>
+
+  <script>
+    const API_URL = 'http://localhost:5001/api';
+    const form = document.getElementById('testForm');
+    const resultDiv = document.getElementById('result');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const file = document.getElementById('fileInput').files[0];
+      const department = document.getElementById('department').value;
+      const category = document.getElementById('category').value;
+
+      if (!file) {
+        showResult('Please select a file', 'error');
+        return;
+      }
+
+      showResult('Uploading...', 'loading');
+
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('metadata', JSON.stringify({
+        department: department || 'engineering',
+        category: category || 'test',
+        version: '1.0'
+      }));
+
+      try {
+        const response = await fetch(`${API_URL}/documents/upload`, {
+          method: 'POST',
+          body: formData,
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || `HTTP ${response.status}`);
+        }
+
+        showResult(
+          `✓ Upload Successful!\n\n${JSON.stringify(data, null, 2)}`,
+          'success'
+        );
+
+        // Reset form
+        form.reset();
+      } catch (error) {
+        showResult(
+          `❌ Upload Failed!\n\nError: ${error.message}\n\nMake sure:\n1. Backend is running on port 5001\n2. File size is less than 50MB\n3. File type is TXT, PDF, or DOCX`,
+          'error'
+        );
+      }
+    });
+
+    function showResult(message, type) {
+      resultDiv.textContent = message;
+      resultDiv.className = `result ${type}`;
+    }
+  </script>
+</body>
+</html>

@@ -26,11 +26,7 @@ export const uploadDocument = async (file, metadata = {}) => {
   formData.append('file', file);
   formData.append('metadata', JSON.stringify(metadata));
 
-  return client.post('/documents/upload', formData, {
-    headers: {
-      'Content-Type': 'multipart/form-data',
-    },
-  });
+  return client.post('/documents/upload', formData);
 };
 
 // Get all documents
@@ -53,6 +49,11 @@ export const deleteDocument = async (documentId) => {
 // Get document chunks
 export const getDocumentChunks = async (documentId) => {
   return client.get(`/documents/${documentId}/chunks`);
+};
+
+// Process document and create chunks
+export const processDocument = async (documentId) => {
+  return client.post(`/documents/${documentId}/process`);
 };
 
 // Search chunks

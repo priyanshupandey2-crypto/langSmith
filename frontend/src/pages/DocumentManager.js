@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { FiUpload, FiTrash2, FiLoader, FiX, FiFileText } from 'react-icons/fi';
-import { getDocuments, uploadDocument, deleteDocument, getDocumentChunks } from '../api/ragApi';
+import { getDocuments, uploadDocument, deleteDocument, getDocumentChunks, processDocument } from '../api/ragApi';
 import './DocumentManager.css';
 
 function DocumentManager() {
@@ -15,6 +15,9 @@ function DocumentManager() {
   });
   const [viewingChunks, setViewingChunks] = useState(null);
   const [chunksLoading, setChunksLoading] = useState(false);
+  const [processingId, setProcessingId] = useState(null);
+  const [uploadError, setUploadError] = useState(null);
+  const [uploadSuccess, setUploadSuccess] = useState(false);
 
   useEffect(() => {
     fetchDocuments();
@@ -37,13 +40,21 @@ function DocumentManager() {
     if (!selectedFile) return;
 
     setUploading(true);
+    setUploadError(null);
+    setUploadSuccess(false);
+
     try {
-      await uploadDocument(selectedFile, metadata);
+      const response = await uploadDocument(selectedFile, metadata);
+      console.log('Upload response:', response);
+      setUploadSuccess(true);
       setSelectedFile(null);
       setMetadata({ department: '', category: '', version: '1.0' });
+      setTimeout(() => setUploadSuccess(false), 3000);
       await fetchDocuments();
     } catch (error) {
+      const errorMsg = error?.message || error?.response?.data?.error || 'Failed to upload document';
       console.error('Upload error:', error);
+      setUploadError(errorMsg);
     } finally {
       setUploading(false);
     }
@@ -78,6 +89,19 @@ function DocumentManager() {
     setViewingChunks(null);
   };
 
+  const handleProcessDocument = async (docId) => {
+    setProcessingId(docId);
+    try {
+      await processDocument(docId);
+      console.log('Document processed successfully', { documentId: docId });
+      await fetchDocuments();
+    } catch (error) {
+      console.error('Process error:', error);
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
   return (
     <div className="document-manager">
       <div className="manager-header">
@@ -86,6 +110,16 @@ function DocumentManager() {
       </div>
 
       <div className="upload-section">
+        {uploadError && (
+          <div className="alert alert-error">
+            ❌ {uploadError}
+          </div>
+        )}
+        {uploadSuccess && (
+          <div className="alert alert-success">
+            ✓ Document uploaded successfully!
+          </div>
+        )}
         <form onSubmit={handleUpload} className="upload-form">
           <div className="form-group">
             <label>Upload Document</label>
@@ -205,10 +239,28 @@ function DocumentManager() {
                 </div>
 
                 <div className="doc-actions">
+                  {doc.chunk_count === 0 && (
+                    <button
+                      className="action-btn process-btn"
+                      onClick={() => handleProcessDocument(doc.id)}
+                      disabled={processingId === doc.id}
+                      title="Create chunks from document"
+                    >
+                      {processingId === doc.id ? (
+                        <>
+                          <FiLoader size={18} className="spin" />
+                          Processing...
+                        </>
+                      ) : (
+                        <>⚙️ Process</>
+                      )}
+                    </button>
+                  )}
                   <button
                     className="action-btn chunks-btn"
                     onClick={() => handleViewChunks(doc)}
                     title="View document chunks"
+                    disabled={doc.chunk_count === 0}
                   >
                     <FiFileText size={18} />
                     View Chunks

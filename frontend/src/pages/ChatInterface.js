@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { FiSend, FiSliders, FiLoader } from 'react-icons/fi';
 import ChatMessage from '../components/ChatMessage';
-import { queryRAGAdvanced, submitFeedback } from '../api/ragApi';
+import { queryRAG, queryRAGAdvanced, submitFeedback } from '../api/ragApi';
 import './ChatInterface.css';
 
 function ChatInterface() {
@@ -28,6 +28,7 @@ function ChatInterface() {
     threshold: 0.5,
     rerank: false,
   });
+  const [useAdvanced, setUseAdvanced] = useState(true);
   const messagesEndRef = useRef(null);
 
   const scrollToBottom = () => {
@@ -58,13 +59,17 @@ function ChatInterface() {
     setLoading(true);
 
     try {
-      const response = await queryRAGAdvanced(query, {
-        strategy: filters.strategy,
-        topK: filters.topK,
-        threshold: filters.threshold,
-        rerank: filters.rerank,
-        filters: filters.department ? { department: filters.department } : {},
-      });
+      const response = useAdvanced
+        ? await queryRAGAdvanced(query, {
+            strategy: filters.strategy,
+            topK: filters.topK,
+            threshold: filters.threshold,
+            rerank: filters.rerank,
+            filters: filters.department ? { department: filters.department } : {},
+          })
+        : await queryRAG(query, {
+            filters: filters.department ? { department: filters.department } : {},
+          });
 
       const assistantMessage = {
         id: Date.now() + 1,
@@ -118,6 +123,16 @@ function ChatInterface() {
       <div className="chat-header">
         <h2>Technical Support Copilot</h2>
         <p>Ask questions about troubleshooting, errors, and best practices</p>
+        <div className="search-mode-toggle">
+          <label>
+            <input
+              type="checkbox"
+              checked={useAdvanced}
+              onChange={(e) => setUseAdvanced(e.target.checked)}
+            />
+            {useAdvanced ? '⚙️ Advanced Search' : '🔍 Basic Search'}
+          </label>
+        </div>
       </div>
 
       <div className="chat-container">
